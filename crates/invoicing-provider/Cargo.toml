@@ -1,0 +1,21 @@
+[package]
+name = "invoicing-provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+sunat-beta = ["reqwest/rustls"]
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+base64.workspace = true
+invoicing-ubl = { path = "../invoicing-ubl" }
+reqwest.workspace = true
+roxmltree.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+zip.workspace = true

@@ -1,0 +1,11 @@
+{
+  "type_code": "01",
+  "series": "F001",
+  "number": 1,
+  "rate_percent": 18,
+  "sale": {
+    "lines": [
+      { "description": "Artículo de prueba", "quantity": "2", "unit_value": "100.00" }
+    ]
+  }
+}

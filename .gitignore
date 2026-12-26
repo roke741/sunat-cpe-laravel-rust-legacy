@@ -1,0 +1,17 @@
+/target/
+.env
+.env.*
+!.env.example
+/storage/
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+*.zip
+.DS_Store
+.claude/settings.local.json
+# Private preflight configuration belongs outside the checkout.
+signing.password
+password

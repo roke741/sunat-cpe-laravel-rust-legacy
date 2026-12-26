@@ -1,0 +1,27 @@
+{
+  "type_code": "01",
+  "series": "F001",
+  "number": 1,
+  "issue_date": "2026-12-25",
+  "currency": "PEN",
+  "operation": "0101",
+  "payment": "Contado",
+  "issuer": {
+    "ruc": "20123456786",
+    "name": "Emisor de Prueba & Compañía S.A.C.",
+    "establishment": "0000"
+  },
+  "buyer": {
+    "ruc": "20987654326",
+    "name": "Comprador Ficticio S.A.C."
+  },
+  "lines": [
+    {
+      "description": "Artículo de prueba",
+      "quantity": "2",
+      "unit_code": "NIU",
+      "unit_value": "100.00",
+      "tax_category": "10"
+    }
+  ]
+}

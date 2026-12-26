@@ -1,0 +1,20 @@
+[package]
+name = "invoicing-signing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+quick-xml = "0.43"
+base64.workspace = true
+jiff = "1.1"
+p12-keystore = "0.4"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+sha2.workspace = true
+x509-cert = "0.3"
+tempfile = { version = "3", optional = true }
+
+[features]
+simulation = ["dep:tempfile"]
