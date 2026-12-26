@@ -1,7 +1,14 @@
-# Peruvian invoicing experiment
+# SUNAT CPE with Laravel for Rust
 
-A Rust experiment for one issuer. The HTTP API saves immutable test drafts with client-supplied
-numbering. An optional [local SOAP simulation](#simulate-invoice-delivery) signs and sends a
+An experimental Peruvian invoicing API for one issuer, built with Laravel for Rust 0.5.0.
+This standalone repository carries forward the Rust invoicing engine from commit `0ba1485`
+of the original CPE workspace. Laravel boots the application and registers the HTTP routes.
+The existing PostgreSQL migrations and SQLx queries remain in use. The API has no frontend.
+
+The development defaults are `127.0.0.1:3089` for HTTP and `127.0.0.1:56487` for PostgreSQL.
+Use this project's own `.env`, Compose project and volume.
+
+The HTTP API saves immutable test drafts with client-supplied numbering. An optional [local SOAP simulation](#simulate-invoice-delivery) signs and sends a
 test invoice to a loopback server and stores the response. A separate [beta preflight](#offline-beta-preflight)
 prepares a SOAP request in memory. A standalone example works offline.
 The HTTP API never submits to SUNAT or an OSE. Use fictional data only.

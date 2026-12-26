@@ -1,15 +1,14 @@
 //! Assemble a beta request in memory. This route has no transport or database handle.
 use std::sync::Arc;
 
-use axum::{
-    Json, Router,
-    extract::{State, rejection::JsonRejection},
-    http::StatusCode,
-    routing::post,
-};
 use invoicing_core::InvoiceRequest;
 use invoicing_provider::{PackagedDocument, beta};
 use jiff::{Timestamp, ToSpan, civil::Date, tz::TimeZone};
+use laravel::axum::{
+    Json,
+    extract::{State, rejection::JsonRejection},
+    http::StatusCode,
+};
 use serde_json::{Value, json};
 
 use crate::{Failure, identity::BetaIdentity};
@@ -20,10 +19,10 @@ fn within_window(issued: Date, now: Timestamp) -> Result<bool, jiff::Error> {
     Ok((today.checked_sub(3.days())?..=today).contains(&issued))
 }
 
-pub(super) fn routes(identity: Arc<BetaIdentity>) -> Router {
-    Router::new()
-        .route("/api/v1/beta/preflight", post(check))
-        .with_state(identity)
+pub(super) fn routes(route: &mut laravel::routing::Router, identity: Arc<BetaIdentity>) {
+    route.post("/v1/beta/preflight", move |body| async move {
+        crate::http_response(check(State(identity), body).await)
+    });
 }
 
 async fn check(

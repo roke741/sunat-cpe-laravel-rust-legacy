@@ -1,13 +1,12 @@
-use axum::{
-    Json, Router,
-    extract::{Path, State, rejection::JsonRejection},
-    http::{StatusCode, header},
-    response::{IntoResponse, Response},
-    routing::{get, post},
-};
 use invoicing_core::{InvoiceRequest, ValidationError};
 use invoicing_provider::{InvoicingProvider, LookupRequest, PackagedDocument};
 use invoicing_storage::Artifact;
+use laravel::axum::{
+    Json,
+    extract::{Path, State, rejection::JsonRejection},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+};
 use serde_json::json;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -23,14 +22,27 @@ struct Service {
     simulation: Simulation,
 }
 
-pub(super) fn routes(app: Arc<App>, simulation: Simulation) -> Router {
-    Router::new()
-        .route("/api/v1/invoices", post(create))
-        .route("/api/v1/invoices/{id}", get(show))
-        .route("/api/v1/invoices/{id}/reconcile", post(reconcile))
-        .route("/api/v1/invoices/{id}/retry", post(retry))
-        .route("/api/v1/invoices/{id}/{file}", get(download))
-        .with_state(Arc::new(Service { app, simulation }))
+pub(super) fn routes(route: &mut laravel::routing::Router, app: Arc<App>, simulation: Simulation) {
+    let service = Arc::new(Service { app, simulation });
+    let state = service.clone();
+    route.post("/v1/invoices", move |body| async move {
+        crate::http_response(create(State(state), body).await)
+    });
+    let state = service.clone();
+    route.get("/v1/invoices/{id}", move |path| async move {
+        crate::http_response(show(State(state), path).await)
+    });
+    let state = service.clone();
+    route.post("/v1/invoices/{id}/reconcile", move |path| async move {
+        crate::http_response(reconcile(State(state), path).await)
+    });
+    let state = service.clone();
+    route.post("/v1/invoices/{id}/retry", move |path| async move {
+        crate::http_response(retry(State(state), path).await)
+    });
+    route.get("/v1/invoices/{id}/{file}", move |path| async move {
+        crate::http_response(download(State(service), path).await)
+    });
 }
 
 impl From<ValidationError> for Failure {

@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
-use axum::{
+use invoicing_api::{Config, router};
+use invoicing_storage::LocalStore;
+use laravel::axum::{
     Router,
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use invoicing_api::{Config, router};
-use invoicing_storage::LocalStore;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tower::ServiceExt;

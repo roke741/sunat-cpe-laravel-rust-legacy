@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use axum::{
+use invoicing_core::Sale;
+use invoicing_storage::Artifact;
+use laravel::axum::{
     Json,
     extract::{Path, State, rejection::JsonRejection},
     http::StatusCode,
     response::IntoResponse,
 };
-use invoicing_core::Sale;
-use invoicing_storage::Artifact;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgPool;

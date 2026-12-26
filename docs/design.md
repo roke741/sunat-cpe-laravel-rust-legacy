@@ -15,12 +15,12 @@ S3 storage, PDF rendering and additional document types are later work.
 
 | Crate | Responsibility |
 | --- | --- |
-| invoicing-core | Decimal sale validation and provisional line calculations, independent of Axum and SQLx. |
+| invoicing-core | Decimal sale validation and provisional line calculations, independent of the web framework and SQLx. |
 | invoicing-signing | PKCS#12 loading, certificate validity checks and XMLDSig signing, adapted from GRE. |
 | invoicing-ubl | Embedded template for type 01, deterministic packaging and limited CDR ZIP parsing. |
 | invoicing-storage | Atomic, write-once files keyed by UUID and artifact kind. Identical bytes may be replayed. |
 | invoicing-provider | Provider contract, delivery transitions, shared SOAP serialization, loopback client and response parsing. |
-| invoicing-api | Authenticated Axum routes, PostgreSQL persistence, local archives, SOAP simulation and offline beta preparation. |
+| invoicing-api | Authenticated Laravel routes, PostgreSQL persistence, local archives, SOAP simulation and offline beta preparation. |
 
 Drafts use a separate table so test numbers never become production reservations.
 The database holds the authoritative typed request as JSONB and the original totals.

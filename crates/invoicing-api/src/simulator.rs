@@ -1,14 +1,14 @@
 //! A private loopback SOAP service for synthetic invoices. No external endpoint is configurable.
-use axum::{
+use base64::{Engine, engine::general_purpose::STANDARD};
+use invoicing_provider::SoapClient;
+use invoicing_signing::{Certificate, SimulationIdentity};
+use laravel::axum::{
     Router,
     extract::State,
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::post,
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
-use invoicing_provider::SoapClient;
-use invoicing_signing::{Certificate, SimulationIdentity};
 use roxmltree::Node;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -102,7 +102,7 @@ impl Simulation {
                 password,
             }));
         let server = tokio::spawn(async move {
-            let _ = axum::serve(listener, service).await;
+            let _ = laravel::axum::serve(listener, service).await;
         });
         Ok(Self {
             issuer,

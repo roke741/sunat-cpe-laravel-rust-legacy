@@ -191,6 +191,14 @@ async fn binary_preflight_signs_and_prepares_without_storing_an_invoice(db: PgPo
     let api = Api::launch(&db, storage.path(), Some(identity.path())).await;
     let health: Value = api.get("/health").await.json().await.unwrap();
     assert_eq!(health["mode"], "beta_preflight");
+    let wrong_host = api
+        .client
+        .get(format!("{}/health", api.base))
+        .header("Host", "outside.example")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(wrong_host.status(), 400);
     let path = "beta/preflight";
     let unauth = api
         .client
@@ -200,6 +208,17 @@ async fn binary_preflight_signs_and_prepares_without_storing_an_invoice(db: PgPo
         .await
         .unwrap();
     assert_eq!(unauth.status(), 401);
+    let mut oversized = sample();
+    oversized["lines"][0]["description"] = json!("x".repeat(128 * 1024));
+    let oversized = api
+        .client
+        .post(format!("{}/api/v1/{path}", api.base))
+        .bearer_auth(TOKEN)
+        .json(&oversized)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(oversized.status(), 413);
     let mut other = sample();
     other["issuer"]["ruc"] = json!("20987654326");
     assert_eq!(api.post(path, other, 422).await["error"], "issuer_mismatch");

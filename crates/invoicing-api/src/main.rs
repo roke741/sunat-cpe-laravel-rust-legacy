@@ -25,11 +25,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         println!("Offline beta preflight enabled. No invoice will be transmitted or stored.");
     }
     let addr: SocketAddr = env::var("BIND_ADDR")
-        .unwrap_or_else(|_| "127.0.0.1:3087".into())
+        .unwrap_or_else(|_| "127.0.0.1:3089".into())
         .parse()?;
-    if !addr.ip().is_loopback() {
-        return Err("this experimental server requires a loopback address".into());
-    }
+    let config = config.bind_ip(addr.ip())?;
     let store = LocalStore::new(env::var("STORAGE_PATH").unwrap_or_else(|_| "storage".into()))?;
     let pool = PgPoolOptions::new()
         .max_connections(8)
@@ -38,7 +36,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let app = router(config, pool, Arc::new(store)).await?;
     let listener = TcpListener::bind(addr).await?;
     println!("Local API at http://{}", listener.local_addr()?);
-    axum::serve(listener, app)
+    laravel::axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

@@ -7,17 +7,15 @@ mod records;
 mod simulator;
 pub use simulator::Scenario;
 
-use std::sync::Arc;
+use std::{net::IpAddr, sync::Arc};
 
-use axum::{
-    Json, Router,
-    extract::{DefaultBodyLimit, Request, State},
-    http::{StatusCode, header::AUTHORIZATION},
-    middleware::{self, Next},
-    response::{IntoResponse, Response},
-    routing::{get, post},
-};
 use invoicing_storage::ArtifactStore;
+use laravel::axum::{
+    Json, Router,
+    extract::State,
+    http::{StatusCode, header::AUTHORIZATION},
+    response::{IntoResponse, Response},
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
@@ -44,6 +42,7 @@ pub struct Config {
     issuer: String,
     token_hash: [u8; 32],
     mode: Mode,
+    bind_ip: Option<IpAddr>,
 }
 
 enum Mode {
@@ -53,6 +52,14 @@ enum Mode {
 }
 
 impl Config {
+    pub fn bind_ip(mut self, ip: IpAddr) -> Result<Self, &'static str> {
+        if !ip.is_loopback() {
+            return Err("this experimental server requires a loopback address");
+        }
+        self.bind_ip = Some(ip);
+        Ok(self)
+    }
+
     pub fn simulate(mut self, scenario: Scenario) -> Self {
         self.mode = Mode::Simulation(scenario);
         self
@@ -81,6 +88,7 @@ impl Config {
         Ok(Self {
             issuer,
             mode: Mode::Draft,
+            bind_ip: None,
             token_hash: Sha256::digest(token.as_bytes()).into(),
         })
     }
@@ -109,52 +117,99 @@ pub async fn router(config: Config, db: PgPool, store: Store) -> Result<Router, 
         ));
     }
     let app = Arc::new(App { config, db, store });
-    let mut routes = Router::new()
-        .route("/api/v1/drafts", post(drafts::create))
-        .route("/api/v1/drafts/{id}", get(drafts::get))
-        .with_state(app.clone());
-    let mode = match &app.config.mode {
+    let simulation = match &app.config.mode {
         Mode::Simulation(scenario) => {
-            let simulation = simulator::Simulation::start(app.db.clone(), *scenario).await?;
-            routes = routes.merge(invoices::routes(app.clone(), simulation));
-            "simulation"
+            Some(simulator::Simulation::start(app.db.clone(), *scenario).await?)
         }
-        Mode::Preflight(identity) => {
-            routes = routes.merge(preflight::routes(identity.clone()));
-            "beta_preflight"
-        }
+        _ => None,
+    };
+    let mode = match &app.config.mode {
+        Mode::Simulation(_) => "simulation",
+        Mode::Preflight(_) => "beta_preflight",
         Mode::Draft => "draft",
     };
-    Ok(routes
-        .layer(DefaultBodyLimit::max(128 * 1024))
-        .route_layer(middleware::from_fn_with_state(app.clone(), authenticate))
-        .route(
-            "/health",
-            get(move || async move { Json(json!({"status": "ok", "mode": mode})) }),
-        ))
+    let token = ApiToken(app.config.token_hash);
+    let mut hosts = vec!["localhost".into(), "127.0.0.1".into(), "[::1]".into()];
+    if let Some(ip) = app.config.bind_ip {
+        hosts.push(match ip {
+            IpAddr::V4(ip) => ip.to_string(),
+            IpAddr::V6(ip) => format!("[{ip}]"),
+        });
+    }
+    let state = app;
+    let application = laravel::Application::configure()
+        .with_routing(move |routing, _| {
+            routing.routes(move |route| {
+                route.get("/health", move || async move {
+                    Json(json!({"status": "ok", "mode": mode}))
+                });
+            });
+            routing.api(move |route| {
+                let drafts_state = state.clone();
+                route.post("/v1/drafts", move |body| async move {
+                    http_response(drafts::create(State(drafts_state), body).await)
+                });
+                let drafts_state = state.clone();
+                route.get("/v1/drafts/{id}", move |path| async move {
+                    http_response(drafts::get(State(drafts_state), path).await)
+                });
+                if let Some(simulation) = simulation {
+                    invoices::routes(route, state.clone(), simulation);
+                }
+                if let Mode::Preflight(identity) = &state.config.mode {
+                    preflight::routes(route, identity.clone());
+                }
+            });
+        })
+        .with_middleware(move |middleware, _| {
+            middleware.trust_hosts(hosts);
+            middleware.api(|api| {
+                api.append(token)
+                    .append(laravel::http::middleware::LimitBody::bytes(128 * 1024));
+            });
+        })
+        .try_create()
+        .map_err(|_| {
+            sqlx::Error::Configuration("Laravel application configuration failed".into())
+        })?;
+    application
+        .boot()
+        .await
+        .map_err(|_| sqlx::Error::Configuration("Laravel application failed to boot".into()))?;
+    Ok(application.into_router())
 }
 
-async fn authenticate(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
-    let mut values = request.headers().get_all(AUTHORIZATION).iter();
-    let valid = values
-        .next()
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.split_once(' '))
-        .is_some_and(|(scheme, token)| {
-            scheme.eq_ignore_ascii_case("bearer")
-                && bool::from(
-                    app.config
-                        .token_hash
-                        .ct_eq(&Sha256::digest(token.as_bytes())[..]),
+fn http_response(result: Result<impl IntoResponse, Failure>) -> Response {
+    result.into_response()
+}
+
+struct ApiToken([u8; 32]);
+
+impl laravel::http::Middleware for ApiToken {
+    async fn handle(
+        &self,
+        request: laravel::http::Request,
+        next: laravel::http::Next,
+    ) -> laravel::Result<laravel::http::Response> {
+        let mut values = request.headers().get_all(AUTHORIZATION).iter();
+        let valid = values
+            .next()
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.split_once(' '))
+            .is_some_and(|(scheme, token)| {
+                scheme.eq_ignore_ascii_case("bearer")
+                    && bool::from(self.0.ct_eq(&Sha256::digest(token.as_bytes())[..]))
+            });
+        if !valid || values.next().is_some() {
+            return Ok(laravel::http::Response::from_http(
+                (
+                    StatusCode::UNAUTHORIZED,
+                    [("www-authenticate", "Bearer")],
+                    Json(json!({"error": "unauthorized"})),
                 )
-        });
-    if !valid || values.next().is_some() {
-        return (
-            StatusCode::UNAUTHORIZED,
-            [("www-authenticate", "Bearer")],
-            Json(json!({"error": "unauthorized"})),
-        )
-            .into_response();
+                    .into_response(),
+            ));
+        }
+        Ok(next.run(request).await)
     }
-    next.run(request).await
 }
