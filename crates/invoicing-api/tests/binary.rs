@@ -31,6 +31,7 @@ impl Api {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_invoicing-api"));
         cmd.env_remove("BETA_PREFLIGHT_DIR")
             .env_remove("SIMULATION_SCENARIO")
+            .env("APP_ENV", "production")
             .env("DATABASE_URL", db.connect_options().to_url_lossy().as_str())
             .env("STORAGE_PATH", store)
             .env("API_TOKEN", TOKEN)
@@ -101,7 +102,9 @@ impl Api {
 async fn binary_restart_recovers_the_same_signed_invoice(db: PgPool) {
     let dir = tempfile::tempdir().unwrap();
     let api = Api::launch(&db, dir.path(), None).await;
-    let result = api.post("invoices", sample(), 202).await;
+    let mut input = sample();
+    input["lines"][0]["description"] = json!("  Synthetic item  ");
+    let result = api.post("invoices", input.clone(), 202).await;
     assert_eq!(result["status"], "unknown");
     let id = result["id"].as_str().unwrap();
     let path = format!("invoices/{id}");
@@ -110,7 +113,7 @@ async fn binary_restart_recovers_the_same_signed_invoice(db: PgPool) {
     api.stop().await;
 
     let api = Api::launch(&db, dir.path(), None).await;
-    assert_eq!(api.post("invoices", sample(), 202).await, result);
+    assert_eq!(api.post("invoices", input, 202).await, result);
     api.post(&format!("{path}/retry"), Value::Null, 409).await;
     let final_state = api
         .post(&format!("{path}/reconcile"), Value::Null, 200)
@@ -139,6 +142,11 @@ async fn binary_restart_recovers_the_same_signed_invoice(db: PgPool) {
         .read_to_end(&mut archived)
         .unwrap();
     assert_eq!(archived, xml);
+    assert!(
+        std::str::from_utf8(&xml)
+            .unwrap()
+            .contains(">  Synthetic item  <")
+    );
     support::check_download(&xml);
     support::check_schema(dir.path(), "Invoice", &xml);
     let cdr = invoicing_ubl::parse_cdr_zip(&receipt, "F001-1").unwrap();

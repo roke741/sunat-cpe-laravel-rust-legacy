@@ -75,6 +75,24 @@ impl Server {
             .await
             .unwrap();
         assert_eq!(response.status(), status);
+        if status == 200 && path.matches('/').count() == 2 {
+            let headers = response.headers();
+            assert_eq!(headers["cache-control"], "no-store");
+            assert_eq!(headers["x-invoicing-mode"], "simulation");
+            let file = path.rsplit('/').next().unwrap();
+            let content_type = if file == "xml" {
+                "application/xml"
+            } else {
+                "application/zip"
+            };
+            assert_eq!(headers["content-type"], content_type);
+            assert!(
+                headers["content-disposition"]
+                    .to_str()
+                    .unwrap()
+                    .starts_with("attachment; filename=")
+            );
+        }
         response.bytes().await.unwrap().to_vec()
     }
 }
