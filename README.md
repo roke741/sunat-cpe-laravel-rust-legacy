@@ -1,7 +1,7 @@
 # SUNAT CPE with Laravel for Rust
 
 An independent, experimental API for Peruvian electronic invoicing. The project explores
-Laravel for Rust 0.5.0 through a single-issuer test implementation with PostgreSQL and SQLx.
+Laravel for Rust 0.7.0 through a single-issuer test implementation with PostgreSQL and SQLx.
 The current scope covers synthetic invoices, local simulation, and a SUNAT beta trial.
 
 The development defaults are `127.0.0.1:3089` for HTTP and `127.0.0.1:56487` for PostgreSQL.
@@ -61,8 +61,9 @@ if [ ! -e .env ]; then
 fi
 ```
 
-Start PostgreSQL and the API. Only source your own local configuration. The binary reads the
-process environment. It runs migrations on startup and binds to loopback only.
+Start PostgreSQL and the API. Only source your own local configuration. The binary reads
+its settings from the process environment before building the Laravel application. It runs
+migrations on startup and binds to loopback only.
 
 ```sh
 set -a
