@@ -1,9 +1,8 @@
 # SUNAT CPE with Laravel for Rust
 
-An experimental Peruvian invoicing API for one issuer, built with Laravel for Rust 0.5.0.
-This standalone repository carries forward the Rust invoicing engine from commit `0ba1485`
-of the original CPE workspace. Laravel boots the application and registers the HTTP routes.
-The existing PostgreSQL migrations and SQLx queries remain in use. The API has no frontend.
+An independent, experimental API for Peruvian electronic invoicing. The project explores
+Laravel for Rust 0.5.0 through a single-issuer test implementation with PostgreSQL and SQLx.
+The current scope covers synthetic invoices, local simulation, and a SUNAT beta trial.
 
 The development defaults are `127.0.0.1:3089` for HTTP and `127.0.0.1:56487` for PostgreSQL.
 Use this project's own `.env`, Compose project and volume.

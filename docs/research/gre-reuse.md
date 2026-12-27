@@ -1,6 +1,8 @@
 # Reusing GRE signing, packaging and CDR code for invoices
 
-Reviewed `gre-emission-api` at `0b915de489f02d1a4e8ccc5a2ef760d05ab449dc` using a Git archive of the relevant source and test files. Paths below are relative to that project. These are code observations. The signer has not been tested on an invoice in this workspace. Items marked **[confirm]** need a SUNAT source or interoperability test.
+This design note records the original review of MIT-licensed shipping-guide components.
+Paths below refer to the source layout at the time of review. The signer had yet to be
+tested on an invoice. Items marked **[confirm]** need a SUNAT source or interoperability test.
 
 ## Verdict
 
